@@ -1,0 +1,105 @@
+<section class="chapter" id="lesson-03" data-lesson="03">
+  <header class="chapter-head">
+    <p class="chapter-n">03</p>
+    <h1>The service worker lifecycle</h1>
+    <p class="lede">Register a service worker that caches nothing yet, and watch how it's installed, activated, stopped and replaced. Everything later in the course depends on this behaviour.</p>
+    <div class="path" aria-hidden="true">
+      <span class="hop">Device</span><i></i><span class="hop on">Page</span><i></i><span class="hop on">Service worker</span><i></i><span class="hop">Cache</span><i></i><span class="hop">IndexedDB</span><i></i><span class="hop">Server</span>
+    </div>
+  </header>
+
+  <h2>What we built</h2>
+  <ul class="files">
+    <li class="new">public/sw.js <span>The service worker: logs lifecycle events and every request</span></li>
+    <li class="new">public/register-sw.js <span>Registers it, and logs the lifecycle as the page sees it</span></li>
+    <li class="changed">public/index.html <span>A status label: controlled or not controlling</span></li>
+  </ul>
+  <p>Logs from the worker are green (<code>[SW v1]</code>) and logs from the page are purple (<code>[page]</code>), both in the page's DevTools console.</p>
+
+  <div class="idea">
+    <h3>A script between the page and the network</h3>
+    <figure class="diagram">
+      <div class="flow">
+        <span class="box">Page</span><span class="arrow">⇄</span>
+        <span class="box accent">Service worker</span><span class="arrow">⇄</span>
+        <span class="box">Network</span>
+        <span class="arrow">and</span>
+        <span class="box soft">Cache / IndexedDB</span>
+      </div>
+      <figcaption>Once a page is controlled, every request it makes is delivered to the worker as a <code>fetch</code> event.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>It doesn't run in the page.</strong> It has its own thread, with no DOM, no <code>window</code> and no <code>localStorage</code>. One worker controls every tab and window of the site within its scope; those pages are its <strong>clients</strong>.</li>
+      <li><strong>It only runs in response to events.</strong> The browser starts it to deliver an event (install, activate, fetch, later push and sync) and shuts it down when it's idle, after about 30 seconds in Chrome. The next event runs the script again from the top, so <strong>global variables don't survive</strong>.</li>
+      <li><strong>Its scope comes from where the file lives.</strong> <code>/sw.js</code> can control the whole site; <code>/js/sw.js</code> could only control pages under <code>/js/</code>. That's why the file usually sits at the site root.</li>
+    </ul>
+  </div>
+
+  <h2>The lifecycle</h2>
+  <figure class="diagram">
+    <div class="lifecycle">
+      <div class="stage on"><b>installing</b><span><code>install</code> runs once per version. Prepare here: lesson 4 caches the app shell.</span></div>
+      <div class="stage"><b>installed (waiting)</b><span>Ready, but an older version still controls open pages.</span></div>
+      <div class="stage on"><b>activating</b><span><code>activate</code> runs. Safe to delete old caches: no page uses them any more.</span></div>
+      <div class="stage"><b>activated</b><span>In control. Receives <code>fetch</code> events from the pages it controls.</span></div>
+    </div>
+    <figcaption>Stages with an event handler are marked green. If install fails, or a newer version replaces this one, it becomes <em>redundant</em>.</figcaption>
+  </figure>
+
+  <div class="idea">
+    <h3>Two rules that explain most surprises</h3>
+    <p><strong>A page's controller is decided when the page loads,</strong> and stays fixed while the page is open. So on the very first visit the page isn't controlled: it loaded before any worker existed.</p>
+    <p><strong>A new version waits until no page is using the old one.</strong> The browser checks for a new <code>sw.js</code> on navigation, comparing it byte for byte with the installed one. Any change counts, even a comment. The new version installs, then waits.</p>
+    <p><code>event.waitUntil(promise)</code> keeps the worker alive and the phase open until the promise settles. If the promise passed during <code>install</code> rejects, the install fails and the previous version stays in charge.</p>
+  </div>
+
+<pre><code><span class="c">// public/sw.js (abridged)</span>
+self.addEventListener(<span class="k">'install'</span>, (event) =&gt; {
+  event.waitUntil(setup());          <span class="c">// install fails if this rejects</span>
+});
+self.addEventListener(<span class="k">'activate'</span>, (event) =&gt; {
+  <span class="c">// no clients.claim() yet: deliberate</span>
+});
+self.addEventListener(<span class="k">'fetch'</span>, (event) =&gt; {
+  log(<span class="k">'fetch'</span>, event.request.mode, new URL(event.request.url).pathname);
+  <span class="c">// no respondWith(): the browser carries on to the network as usual</span>
+});</code></pre>
+
+  <p>The page side registers after the <code>load</code> event, so the worker's install downloads (heavy from lesson 4 on) don't compete with the page's own first load. A registration holds up to three workers, one per slot: <code>installing</code>, <code>waiting</code> and <code>active</code>. The <code>updatefound</code> and <code>statechange</code> events let the page follow a new version through them.</p>
+
+  <div class="try">
+    <h3>Try it</h3>
+    <p>Use desktop Chrome with the Console and <em>Application → Service Workers</em> open. Start clean: Application → Storage → <em>Clear site data</em>, then close and reopen the tab. Make sure <em>Update on reload</em> is <strong>unticked</strong>. It's a handy development shortcut, but it skips exactly the behaviour we want to see.</p>
+    <ol>
+      <li><strong>The first visit.</strong> The console shows <code>controlled at load? false</code>, then install, then the states installed → activating → activated. The worker is active, yet the label says <em>SW: not controlling</em> and there are no fetch logs. The page loaded before any worker existed.</li>
+      <li><strong>Reload.</strong> The label says <em>SW: controlled</em>, and every request is logged: <code>navigate /</code>, then the CSS, JS, icons and <code>/api/notes</code>. Every request now passes through your code, which only logs it and lets it continue.</li>
+      <li><strong>Ship a new version.</strong> Change <code>VERSION</code> in <code>sw.js</code> to <code>'v2'</code> and reload. v2 installs and then waits: the label shows "update waiting". Reload again: v1 is still in charge. During a reload the browser requests the new page before closing the old one, so v1 always has a client. Close every tab of the app, including the installed app window, and open it again: v2 activates.</li>
+      <li><strong>Watch it get stopped.</strong> Click <em>stop</em> in the Service Workers panel, then save a note. The console shows <code>script evaluated</code> again: the browser started a new copy just to handle that request.</li>
+    </ol>
+  </div>
+
+  <div class="side">
+    <p>A fetch handler that does nothing still has a cost: the worker must start before each request can proceed, and Chrome warns about "no-op fetch handlers". It's fine for learning; lesson 5 gives the handler real work.</p>
+  </div>
+
+  <div class="check">
+    <h3>Check yourself</h3>
+    <ol>
+      <li>On the first visit the page isn't controlled. What would <code>self.clients.claim()</code> in <code>activate</code> change? Could taking control of a page that's already running ever be a bad idea?</li>
+      <li><code>sw.js</code> has <code>let requestCount = 0;</code> and increments it in the fetch handler to show a counter on the page. Why would the count be wrong, and where should it be stored instead?</li>
+      <li>Why does the browser make v2 wait instead of switching over right away? Describe a concrete way an open page could break if two versions were in use at once.</li>
+    </ol>
+  </div>
+
+  <div class="answers">
+    <h3>Answers</h3>
+    <dl>
+      <dt>1. clients.claim()</dt>
+      <dd><code>clients.claim()</code> makes the newly active worker take control of the open pages in its scope immediately, without a reload; those pages receive a <code>controllerchange</code> event. On a first install that's usually harmless, because there was no worker before. During an update it's riskier: a page loaded with one worker, or none, suddenly has its requests handled by a different one, which may serve responses the page's code doesn't expect. Use it deliberately.</dd>
+      <dt>2. Global state in a worker</dt>
+      <dd>The browser stops idle workers and re-runs the script from the top on the next event, so <code>requestCount</code> silently resets to 0. The bug is intermittent: while the worker stays alive the count is correct, so a quick test may never catch it. Store the count in IndexedDB. (Cache Storage is for responses, not small pieces of data.)</dd>
+      <dt>3. Why v2 waits</dt>
+      <dd>So each page runs with the worker it was loaded with. The danger is the old page's code receiving the new worker's behaviour. For example: v2's <code>activate</code> deletes the cache <code>shell-v1</code>. A v1 page is still open and later loads <code>/js/editor-v1.js</code> on demand. That file existed only in the v1 cache and the v1 deploy, so the request returns a 404 and the editor breaks partway through the session.</dd>
+    </dl>
+  </div>
+</section>
