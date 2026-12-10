@@ -5,12 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Field Notes</title>
   <link rel="stylesheet" href="/style.css">
+
+  <!-- Lesson 2: the manifest. This one <link> is what turns "a website"
+       into "something the browser can install as an app". -->
+  <link rel="manifest" href="/manifest.webmanifest">
+
+  <!-- Colours the browser UI / title bar. The manifest's theme_color is used
+       for the installed app; this meta tag covers the plain browser tab. -->
+  <meta name="theme-color" content="#2f6f4f">
+
+  <!-- iOS prefers this over the manifest's icons for the home screen
+       (it only falls back to manifest icons since iOS 15.4). -->
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" href="/icons/icon-192.png">
 </head>
 <body>
   <header>
     <h1>Field Notes</h1>
     <!-- Shows navigator.onLine. We'll see in this lesson why it can't be fully trusted. -->
-    <span id="net-status" class="pill"></span>
+    <span>
+      <!-- Hidden until the browser says the app is installable. -->
+      <button id="install-btn" class="pill" hidden>Install</button>
+      <span id="mode" class="pill"></span>
+      <span id="net-status" class="pill"></span>
+    </span>
   </header>
 
   <main>
@@ -26,5 +44,6 @@
 
   <!-- type="module" gives us strict mode, top-level await and deferred loading. -->
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/install.js"></script>
 </body>
 </html>

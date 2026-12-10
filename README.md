@@ -11,7 +11,7 @@ Each finished lesson is a commit with a tag. Check out a tag to see the code, an
 | Lesson | Topic | Tag |
 |---|---|---|
 | 01 | The baseline: an online-only app, and how it fails | `lesson-01` |
-| 02 | The web app manifest: installability, icons, display modes | _planned_ |
+| 02 | The web app manifest: installability, icons, display modes | `lesson-02` |
 | 03 | The service worker lifecycle: register, install, activate, waiting | _planned_ |
 | 04 | Precaching the app shell | _planned_ |
 | 05 | Intercepting requests: caching strategies | _planned_ |

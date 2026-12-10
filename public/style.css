@@ -29,6 +29,14 @@ header h1 { margin: 0; font-size: 1.25rem; }
   background: rgb(255 255 255 / 0.2);
 }
 .pill.offline { background: var(--danger); }
+button.pill { color: #fff; cursor: pointer; }
+button.pill:hover { background: rgb(255 255 255 / 0.35); }
+
+/* CSS can react to display mode too. In the installed app there is no
+   browser chrome around us, so give the header a bit more presence. */
+@media (display-mode: standalone) {
+  header { padding-top: 1.25rem; }
+}
 
 main { max-width: 40rem; margin: 0 auto; padding: 1.25rem; }
 

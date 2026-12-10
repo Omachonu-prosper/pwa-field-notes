@@ -12,6 +12,21 @@ const list = document.querySelector('#notes');
 const message = document.querySelector('#message');
 const netStatus = document.querySelector('#net-status');
 
+// ---------- ids ----------
+//
+// crypto.randomUUID() only exists in a *secure context* (HTTPS, or
+// http://localhost). Opened over plain http://<LAN-IP> (e.g. from a phone)
+// it's undefined. crypto.getRandomValues() works everywhere, so we fall
+// back to building a v4 UUID from it.
+function uuid() {
+  if (window.isSecureContext && crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4
+  b[8] = (b[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 // ---------- API calls ----------
 
 async function fetchNotes() {
@@ -22,7 +37,7 @@ async function fetchNotes() {
 
 async function saveNote(text) {
   // Client-generated id: see the PUT comment in server.js for why.
-  const id = crypto.randomUUID();
+  const id = uuid();
   const res = await fetch(`/api/notes/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
