@@ -47,7 +47,41 @@ async function buildHtml() {
       </li>`,
   ).join('');
 
-  const toc = chapters
+  // Answers live next to their questions in the chapter sources (easy to
+  // edit), but are moved to an appendix at the back of the PDF so readers
+  // can't glance at them while answering.
+  const ANSWERS = /\s*<div class="answers">([\s\S]*?)<\/div>/;
+  const answerSets = [];
+  const bodies = chapters.map((html) => {
+    const found = html.match(ANSWERS);
+    if (!found) return html;
+    const n = html.match(/data-lesson="([^"]+)"/)?.[1];
+    const title = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].trim();
+    answerSets.push(`
+      <section class="answer-set" id="answers-${n}">
+        <h2><span>${n}</span>${title}</h2>
+        ${found[1].replace(/<h3>Answers<\/h3>/, '')}
+      </section>`);
+    return html
+      .replace(ANSWERS, '')
+      .replace(
+        /(<div class="check">[\s\S]*?<\/ol>)/,
+        `$1\n    <p class="see-answers">Answers are in the appendix at the back of the manual.</p>`,
+      );
+  });
+  if (answerSets.length) {
+    bodies.push(`
+      <section class="chapter appendix" id="answers" data-lesson="A">
+        <header class="chapter-head">
+          <p class="chapter-n">A</p>
+          <h1>Answers</h1>
+          <p class="lede">Worked answers to every Check yourself section. Try the questions first: the answers mean more once you've committed to your own.</p>
+        </header>
+        ${answerSets.join('')}
+      </section>`);
+  }
+
+  const toc = bodies
     .map((html) => {
       const id = html.match(/<section[^>]*id="([^"]+)"/)?.[1];
       const title = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]+>/g, '').trim();
@@ -70,7 +104,7 @@ async function buildHtml() {
     .replace('{{EDITION}}', `${edition} · ${date}`)
     .replace('{{TOC}}', toc)
     .replace('{{MAP}}', map)
-    .replace('{{CHAPTERS}}', chapters.join('\n'));
+    .replace('{{CHAPTERS}}', bodies.join('\n'));
 
   await fs.mkdir(path.dirname(OUT_HTML), { recursive: true });
   await fs.writeFile(OUT_HTML, html);

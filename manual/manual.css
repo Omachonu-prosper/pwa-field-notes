@@ -187,7 +187,7 @@ td:first-child { white-space: nowrap; }
 
 /* ---------- callouts: four kinds, each with its own structure ---------- */
 
-.idea, .try, .trouble, .check, .answers { break-inside: avoid; margin: 0 0 5mm; }
+.idea, .try, .trouble, .check { break-inside: avoid; margin: 0 0 5mm; }
 
 .idea { border-left: 2.5px solid var(--green); padding: 1mm 0 1mm 5mm; }
 .idea > h3:first-child { color: var(--green); margin-top: 0; }
@@ -214,10 +214,15 @@ td:first-child { white-space: nowrap; }
 .check > h3:first-child { margin-top: 0; }
 .check ol { padding-left: 5mm; }
 
-.answers { break-before: auto; border-top: 1px solid var(--rule); padding-top: 3mm; font-size: 9.8pt; }
-.answers > h3:first-child { margin-top: 0; color: var(--ink-soft); }
-.answers dt { font: 600 9pt var(--sans); margin-top: 3mm; }
-.answers dd { margin: 1mm 0 0; }
+.see-answers { font: 8.5pt var(--sans); color: var(--muted); margin: 0; }
+
+/* appendix: answers, grouped by lesson */
+.answer-set { margin-bottom: 8mm; }
+.answer-set h2 { border-bottom: 1.5px solid var(--ink); padding-bottom: 2mm; margin-top: 0; }
+.answer-set h2 span { font: 600 10pt var(--sans); color: var(--green); margin-right: 4mm; }
+.answer-set dl { margin: 0; }
+.answer-set dt { font: 600 9.5pt var(--sans); margin-top: 4mm; break-after: avoid; }
+.answer-set dd { margin: 1.5mm 0 0; }
 
 /* ---------- diagrams ---------- */
 
