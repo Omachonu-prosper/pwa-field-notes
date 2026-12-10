@@ -1,0 +1,238 @@
+/* Field Notes manual — print stylesheet (A4, headless Chrome).
+   Type: Source Serif 4 for reading, Inter for wayfinding, JetBrains Mono for code.
+   Colour: slate ink on white, the app's field green as the single accent,
+   and a signal amber reserved for "try it" steps. */
+
+:root {
+  --ink: #1d2733;
+  --ink-soft: #4a5562;
+  --muted: #6a7480;
+  --rule: #d6dbe1;
+  --green: #2f6f4f;
+  --green-wash: #e8f1ec;
+  --amber: #c98a12;
+  --amber-wash: #fbf3e2;
+  --red: #a8382f;
+  --red-wash: #f8ecea;
+  --code-bg: #f2f4f6;
+  --serif: 'Source Serif 4', Georgia, serif;
+  --sans: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+@page {
+  size: A4;
+  margin: 20mm 22mm 20mm 22mm;
+  @bottom-left {
+    content: "Field Notes · a working manual for progressive web apps";
+    font: 7.5pt 'Inter', sans-serif;
+    color: #6a7480;
+  }
+  @bottom-right {
+    content: counter(page);
+    font: 600 7.5pt 'Inter', sans-serif;
+    color: #6a7480;
+  }
+}
+/* The cover bleeds to the edge and carries no footer. */
+@page :first {
+  margin: 0;
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+  margin: 0;
+  font: 10.5pt/1.55 var(--serif);
+  color: var(--ink);
+  hyphens: auto;
+  orphans: 3;
+  widows: 3;
+}
+
+a { color: inherit; text-decoration: none; }
+p { margin: 0 0 0.7em; }
+strong { font-weight: 700; }
+code { font: 0.86em var(--mono); background: var(--code-bg); padding: 0.05em 0.3em; border-radius: 3px; }
+ul, ol { padding-left: 1.3em; margin: 0 0 0.8em; }
+li { margin-bottom: 0.25em; }
+
+/* ---------- cover ---------- */
+
+.cover {
+  height: 297mm;
+  padding: 26mm 22mm 22mm;
+  display: flex;
+  flex-direction: column;
+  background: var(--green);
+  color: #fff;
+  break-after: page;
+}
+.cover-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.cover-icon { width: 30mm; height: 30mm; }
+.cover-edition { font: 500 9pt var(--sans); opacity: 0.85; margin: 0; }
+.cover-title {
+  font: 700 64pt/0.95 var(--serif);
+  letter-spacing: -0.02em;
+  margin: auto 0 6mm;
+}
+.cover-sub { font: 15pt/1.4 var(--serif); max-width: 125mm; margin: 0 0 22mm; opacity: 0.95; }
+.cover-note { font: 8.5pt/1.4 var(--sans); opacity: 0.8; margin: 4mm 0 0; }
+
+/* ---------- the request path strip (the one signature element) ---------- */
+
+.path { display: flex; align-items: center; gap: 0; font: 600 7.5pt var(--sans); }
+.path .hop {
+  padding: 1.6mm 2.6mm;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.path i { flex: 1; min-width: 3mm; height: 1px; background: var(--rule); }
+.path .hop.on { background: var(--green); border-color: var(--green); color: #fff; }
+
+.cover-path .hop { border-color: rgb(255 255 255 / 0.55); color: #fff; }
+.cover-path i { background: rgb(255 255 255 / 0.55); }
+
+/* ---------- front matter ---------- */
+
+.front { break-after: page; }
+.front-h { font: 700 15pt var(--serif); margin: 0 0 4mm; }
+.front-h:not(:first-child) { margin-top: 10mm; }
+.front-p { color: var(--ink-soft); }
+
+.toc { list-style: none; padding: 0; font: 11pt var(--serif); }
+.toc li { border-bottom: 1px solid var(--rule); padding: 2mm 0; margin: 0; }
+.toc span { display: inline-block; width: 12mm; font: 600 9pt var(--sans); color: var(--green); }
+
+.map { list-style: none; padding: 0; margin: 0; font-family: var(--sans); }
+.map li {
+  display: grid;
+  grid-template-columns: 9mm 52mm 1fr 24mm;
+  align-items: baseline;
+  padding: 1.6mm 0;
+  border-bottom: 1px solid var(--rule);
+  margin: 0;
+  font-size: 8.5pt;
+}
+.map-n { font-weight: 600; }
+.map-title { font-weight: 600; }
+.map-sub { color: var(--ink-soft); }
+.map-state { text-align: right; font: 7.5pt var(--mono); }
+.map .written .map-n, .map .written .map-state { color: var(--green); }
+.map .planned { color: var(--muted); }
+.map .planned .map-sub { color: var(--muted); }
+
+.legend { display: grid; grid-template-columns: 38mm 1fr; gap: 2.5mm 4mm; margin: 0; font-size: 9.5pt; }
+.legend dt { font: 600 8.5pt var(--sans); display: flex; align-items: center; gap: 2mm; }
+.legend dd { margin: 0; color: var(--ink-soft); }
+.swatch { width: 3mm; height: 3mm; border-radius: 1px; display: inline-block; }
+.swatch.sw-idea { background: var(--green); }
+.swatch.sw-try { background: var(--amber); }
+.swatch.sw-trouble { background: var(--red); }
+.swatch.sw-check { background: var(--ink); }
+
+/* ---------- chapters ---------- */
+
+.chapter { break-before: page; }
+.chapter-head { margin-bottom: 9mm; }
+.chapter-n {
+  font: 700 54pt/1 var(--serif);
+  color: var(--green);
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.chapter-head h1 { font: 700 24pt/1.15 var(--serif); margin: 2mm 0 2mm; letter-spacing: -0.01em; }
+.chapter-head .lede { font: 12pt/1.45 var(--serif); color: var(--ink-soft); margin: 0 0 6mm; max-width: 145mm; }
+
+h2 {
+  font: 700 14pt/1.25 var(--serif);
+  margin: 8mm 0 3mm;
+  break-after: avoid;
+}
+h3 {
+  font: 600 10pt/1.3 var(--sans);
+  margin: 5mm 0 2mm;
+  break-after: avoid;
+}
+
+/* files touched in a lesson */
+.files { list-style: none; padding: 0; margin: 0 0 4mm; font: 8.5pt/1.5 var(--mono); }
+.files li { display: grid; grid-template-columns: 52mm 1fr; margin: 0; padding: 1mm 0 1mm 4mm; border-bottom: 1px dotted var(--rule); position: relative; }
+.files li span { font: 9pt var(--sans); color: var(--ink-soft); }
+.files li::before { position: absolute; left: 0; font-weight: 700; }
+.files .new::before { content: '+'; color: var(--green); }
+.files .changed::before { content: '~'; color: var(--amber); }
+
+pre {
+  font: 8.2pt/1.5 var(--mono);
+  background: var(--code-bg);
+  border-radius: 4px;
+  padding: 3mm 4mm;
+  margin: 0 0 4mm;
+  white-space: pre-wrap;
+  break-inside: avoid;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+pre .c { color: #6a7480; }
+pre .k { color: var(--green); font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.5pt; break-inside: avoid; }
+th { font: 600 8.5pt var(--sans); text-align: left; border-bottom: 1.5px solid var(--ink); padding: 1.5mm 2mm 1.5mm 0; }
+td { border-bottom: 1px solid var(--rule); padding: 1.8mm 2mm 1.8mm 0; vertical-align: top; }
+td:first-child { white-space: nowrap; }
+
+/* ---------- callouts: four kinds, each with its own structure ---------- */
+
+.idea, .try, .trouble, .check, .answers { break-inside: avoid; margin: 0 0 5mm; }
+
+.idea { border-left: 2.5px solid var(--green); padding: 1mm 0 1mm 5mm; }
+.idea > h3:first-child { color: var(--green); margin-top: 0; }
+
+.try { background: var(--amber-wash); border-radius: 4px; padding: 4mm 5mm 2mm; break-inside: auto; }
+.try > h3:first-child { color: var(--amber); margin-top: 0; }
+.try ol { list-style: none; padding: 0; counter-reset: step; }
+.try ol > li { counter-increment: step; position: relative; padding-left: 9mm; margin-bottom: 3mm; break-inside: avoid; }
+.try ol > li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0.15em;
+  width: 5.5mm; height: 5.5mm; border-radius: 50%;
+  background: var(--amber); color: #fff;
+  font: 700 8pt/5.5mm var(--sans); text-align: center;
+}
+.try ol > li > strong:first-child { font-family: var(--sans); font-size: 9.5pt; }
+.try pre { background: #fff; }
+
+.trouble { border: 1px dashed var(--red); border-radius: 4px; padding: 4mm 5mm 2mm; }
+.trouble > h3:first-child { color: var(--red); margin-top: 0; }
+.trouble .symptom { font-family: var(--sans); font-size: 9.5pt; font-weight: 600; }
+
+.check { border-top: 1.5px solid var(--ink); padding-top: 3mm; }
+.check > h3:first-child { margin-top: 0; }
+.check ol { padding-left: 5mm; }
+
+.answers { break-before: auto; border-top: 1px solid var(--rule); padding-top: 3mm; font-size: 9.8pt; }
+.answers > h3:first-child { margin-top: 0; color: var(--ink-soft); }
+.answers dt { font: 600 9pt var(--sans); margin-top: 3mm; }
+.answers dd { margin: 1mm 0 0; }
+
+/* ---------- diagrams ---------- */
+
+.diagram { margin: 2mm 0 5mm; break-inside: avoid; font: 8.5pt/1.3 var(--sans); }
+.flow { display: flex; align-items: center; gap: 2mm; flex-wrap: wrap; }
+.flow .box { border: 1.2px solid var(--ink); border-radius: 4px; padding: 2mm 3mm; background: #fff; }
+.flow .box.accent { background: var(--green); border-color: var(--green); color: #fff; }
+.flow .box.soft { border-style: dashed; color: var(--ink-soft); }
+.flow .arrow { color: var(--muted); }
+.diagram figcaption { font: 8pt var(--sans); color: var(--muted); margin-top: 2mm; }
+
+.lifecycle { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; position: relative; }
+.lifecycle .stage { border-top: 3px solid var(--rule); padding: 2mm 3mm 0 0; }
+.lifecycle .stage.on { border-color: var(--green); }
+.lifecycle .stage b { display: block; font-size: 9pt; margin-bottom: 1mm; }
+.lifecycle .stage span { color: var(--ink-soft); }
+
+.side { font: 9pt/1.5 var(--sans); color: var(--ink-soft); border-left: 1px solid var(--rule); padding-left: 4mm; margin: 0 0 4mm; }

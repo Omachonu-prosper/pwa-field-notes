@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Field Notes</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Field Notes</h1>
+    <!-- Shows navigator.onLine. We'll see in this lesson why it can't be fully trusted. -->
+    <span id="net-status" class="pill"></span>
+  </header>
+
+  <main>
+    <form id="note-form">
+      <textarea id="note-text" placeholder="Write a note…" rows="3" required></textarea>
+      <button type="submit">Save</button>
+    </form>
+
+    <p id="message" role="status"></p>
+
+    <ul id="notes"></ul>
+  </main>
+
+  <!-- type="module" gives us strict mode, top-level await and deferred loading. -->
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<section class="chapter" id="start" data-lesson="00">
+  <header class="chapter-head">
+    <p class="chapter-n">00</p>
+    <h1>Before you start</h1>
+    <p class="lede">What a progressive web app is, what we're building, and how to use this manual alongside the code.</p>
+    <div class="path" aria-hidden="true">
+      <span class="hop">Device</span><i></i><span class="hop">Page</span><i></i><span class="hop">Service worker</span><i></i><span class="hop">Cache</span><i></i><span class="hop">IndexedDB</span><i></i><span class="hop">Server</span>
+    </div>
+  </header>
+
+  <h2>What a PWA actually is</h2>
+  <p>A progressive web app isn't a framework or a file format. It's an ordinary website that uses a handful of browser features to behave like an installed app:</p>
+  <ul>
+    <li><strong>A web app manifest</strong> tells the operating system the app's name, icon and how to open it, so it can be installed.</li>
+    <li><strong>A service worker</strong> is a script that sits between the page and the network. It decides what happens to every request, so the app can start and run without a connection.</li>
+    <li><strong>Storage APIs</strong> (Cache Storage and IndexedDB) keep files and data on the device.</li>
+    <li><strong>Background APIs</strong> (Background Sync and Push) let work happen after the page is closed.</li>
+  </ul>
+  <p>"Progressive" means each feature is an enhancement. A browser that supports none of them still gets a working website. A browser that supports all of them gets something that is hard to tell apart from a native app.</p>
+
+  <h2>The project</h2>
+  <p><strong>Field Notes</strong> is a small notes app with a real server. You write notes and they're saved to the server. Over ten lessons it becomes an app that opens instantly with no connection, accepts notes offline and syncs them later, updates itself safely, and can receive push notifications.</p>
+  <p>A notes app is a good teaching subject because it forces three different questions:</p>
+  <ul>
+    <li><strong>Static files</strong> (HTML, CSS, JS) rarely change and should load instantly.</li>
+    <li><strong>Reading data</strong> should show something useful even when the server is unreachable.</li>
+    <li><strong>Writing data</strong> must never be lost, even when the save can't reach the server.</li>
+  </ul>
+  <p>Each needs a different strategy, and choosing between them is most of the skill.</p>
+
+  <h2>Ground rules</h2>
+  <ul>
+    <li><strong>Plain JavaScript, no build step.</strong> Libraries like Workbox are excellent in production, but they hide the mechanics this course is about.</li>
+    <li><strong>A dependency-free Node server</strong> serves the app and a JSON API from one origin.</li>
+    <li><strong>Desktop Chrome for learning.</strong> Its DevTools <em>Application</em> panel shows service workers, caches and storage better than anything else. Other browsers come up where they behave differently.</li>
+  </ul>
+
+  <h2>Running the code</h2>
+<pre><code>git clone &lt;this repo&gt; &amp;&amp; cd pwa-field-notes
+git checkout lesson-01      <span class="c"># or any lesson tag</span>
+npm start                   <span class="c"># http://localhost:3030</span>
+npm run slow                <span class="c"># same, with 2 s of API latency</span></code></pre>
+  <p>Requires Node 22 or later. There's nothing to install. To rebuild this manual after editing a chapter, run <code>node manual/build.mjs</code>.</p>
+
+  <div class="side">
+    <p><strong>Testing on a phone.</strong> Most PWA features only work in a <em>secure context</em>: HTTPS, or <code>http://localhost</code>. Opening the dev server from a phone at <code>http://192.168.x.x:3030</code> is neither, so service workers won't exist there. Use an HTTPS tunnel, or a locally trusted certificate (for example with mkcert). Chapter 02 covers this in detail.</p>
+  </div>
+
+  <h2>How to work through a lesson</h2>
+  <ol>
+    <li>Read the <em>Idea</em> sections first. They explain the problem before the solution.</li>
+    <li>Check out the lesson tag and read the code. The comments explain reasoning, not syntax.</li>
+    <li>Do every <em>Try it</em> experiment with DevTools open. Watching a service worker serve stale code you didn't expect teaches more than any explanation.</li>
+    <li>Answer <em>Check yourself</em> before reading the answers.</li>
+  </ol>
+</section>

@@ -1,0 +1,95 @@
+<section class="chapter" id="lesson-01" data-lesson="01">
+  <header class="chapter-head">
+    <p class="chapter-n">01</p>
+    <h1>The baseline</h1>
+    <p class="lede">A normal, online-only web app. Before fixing anything, we watch exactly how it fails without a network.</p>
+    <div class="path" aria-hidden="true">
+      <span class="hop">Device</span><i></i><span class="hop on">Page</span><i></i><span class="hop">Service worker</span><i></i><span class="hop">Cache</span><i></i><span class="hop">IndexedDB</span><i></i><span class="hop on">Server</span>
+    </div>
+  </header>
+
+  <h2>What we built</h2>
+  <ul class="files">
+    <li class="new">server.js <span>Serves <code>public/</code> and a JSON API at <code>/api/notes</code></span></li>
+    <li class="new">public/index.html <span>The page</span></li>
+    <li class="new">public/app.js <span>Every read and write goes straight to the network</span></li>
+    <li class="new">public/style.css <span>Styles</span></li>
+  </ul>
+
+  <table>
+    <thead><tr><th>Request</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /api/notes</code></td><td>All notes, newest first</td></tr>
+      <tr><td><code>PUT /api/notes/:id</code></td><td>Create or replace the note with this id</td></tr>
+      <tr><td><code>DELETE /api/notes/:id</code></td><td>Delete it (deleting twice is fine)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Two decisions that pay off later</h2>
+
+  <div class="idea">
+    <h3>One origin for the page and the API</h3>
+    <p>The page and the API are both served from <code>localhost:3030</code>. A service worker can only control pages on its own origin, and it sees every request those pages make. Because the API lives on the same origin, the service worker we add in lesson 3 will see API calls as well as page files, and lesson 5 can decide what to do with each.</p>
+  </div>
+
+  <div class="idea">
+    <h3>The client creates the id, and saves with PUT</h3>
+    <p>The browser generates each note's id and saves with <code>PUT /api/notes/:id</code> rather than <code>POST /api/notes</code>. A PUT to a known id is <strong>idempotent</strong>: sending it twice leaves the server in the same state as sending it once. With POST, a repeated request would create a duplicate note.</p>
+    <p>This matters in lesson 7. When the app saves notes offline, it will queue the requests in an "outbox" and replay them later. A replay may resend a request that actually reached the server the first time, just before the connection dropped. With idempotent requests, that's harmless.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Cache-Control headers, set on purpose</h3>
+    <p>Static files are sent with <code>Cache-Control: no-cache</code>. Despite the name, that doesn't mean "don't cache". It means "you may store this, but check with the server before every use". The server then answers <code>304 Not Modified</code> and the browser uses its stored copy.</p>
+    <p>API responses are sent with <code>no-store</code>: never store them at all. Caching API data will be our decision, made explicitly in code, not something HTTP headers do behind our back.</p>
+  </div>
+
+  <div class="try">
+    <h3>Try it</h3>
+    <ol>
+      <li><strong>Run it.</strong> <code>npm start</code>, open <code>http://localhost:3030</code>, add a few notes. Keep DevTools open on the Network tab.</li>
+      <li><strong>Turn off the network.</strong> Set the Network tab's throttling dropdown to <em>Offline</em>. Save a note: you get "Could not save" and the text is gone unless you copied it. The page itself still works, because its HTML and JS are already in memory. Now <strong>reload</strong>: you get the browser's "No internet" page. Even the app's own HTML has to come from the network every time. This is the core problem PWAs solve.</li>
+      <li><strong>Keep the network, stop the server.</strong> Press Ctrl+C in the server's terminal and reload. The header still says <em>online</em>, and the app is still broken. <code>navigator.onLine</code> only reports whether the device is connected to <em>some</em> network. Wi-Fi with no internet, a captive portal and a dead server all report online. The only reliable test is to make the request.</li>
+      <li><strong>Slow it down.</strong> Restart with <code>npm run slow</code>, which delays every API response by 2 seconds. The list stays empty for 2 seconds after each load; saving hangs for 2 seconds. Slow connections hurt users far more often than no connection does, because the app waits on the network for everything.</li>
+      <li><strong>Find the HTTP cache.</strong> In the Network tab, static files come back as <code>304</code>. That's the browser's HTTP cache revalidating. Remember it exists: the service worker cache in lesson 4 is a separate layer on top of it, and confusing the two causes many PWA bugs.</li>
+    </ol>
+  </div>
+
+  <div class="trouble">
+    <h3>When it goes wrong</h3>
+    <p class="symptom">"npm run slow" doesn't feel slow</p>
+    <p>Check the server's startup log. It prints <code>API latency: 2000ms</code> when the delay is on. If it says <code>0ms</code>, the server was probably started with <code>npm start slow</code>. npm passes the extra word to the script as an argument and the server ignores it. Only <code>npm start</code> works without <code>run</code>; every other script needs <code>npm run &lt;name&gt;</code>. Also note that only <code>/api/…</code> requests are delayed: the HTML, CSS and JS still arrive in milliseconds.</p>
+  </div>
+
+  <div class="check">
+    <h3>Check yourself</h3>
+    <ol>
+      <li>When you reloaded offline, the browser had copies of every file in its HTTP cache. Why didn't it use them? (Look at the <code>Cache-Control</code> header on static files.)</li>
+      <li>The server returns a 500 error. Does the <code>fetch()</code> promise resolve or reject? What if the device is offline? What if the server process is down?</li>
+    </ol>
+  </div>
+
+  <div class="answers">
+    <h3>Answers</h3>
+    <dl>
+      <dt>1. Why the HTTP cache didn't help</dt>
+      <dd>
+        <p><code>no-cache</code> means "check with the server before using your copy". Offline, the check fails, and the rule forbids using the copy without it, so the browser shows its error page even though the files are on disk.</p>
+        <p>The broader point: even with headers that allow use without checking (<code>max-age</code>), the HTTP cache isn't an offline strategy. The browser decides what to keep and can evict anything; a reload often re-checks the page regardless; and your code can't say "if the network fails, show this instead". Service workers exist to give your code that control, using a cache you manage.</p>
+      </dd>
+      <dt>2. When fetch() resolves and rejects</dt>
+      <dd>
+        <table>
+          <thead><tr><th>Situation</th><th>fetch()</th></tr></thead>
+          <tbody>
+            <tr><td>Server returns 500 (or 404, 401…)</td><td><strong>Resolves.</strong> <code>res.ok</code> is false, <code>res.status</code> is 500.</td></tr>
+            <tr><td>Device offline</td><td><strong>Rejects</strong> with a <code>TypeError</code></td></tr>
+            <tr><td>Server process down (connection refused)</td><td><strong>Rejects</strong> with a <code>TypeError</code></td></tr>
+          </tbody>
+        </table>
+        <p>The rule: <code>fetch</code> rejects only when no HTTP response came back at all. Error messages differ between browsers ("Failed to fetch" in Chrome), so check the error type, not the text. In production a proxy or CDN usually sits in front of your server; when your server dies, the proxy answers 502 or 503, so <code>fetch</code> resolves.</p>
+        <p>This matters for service workers. Naive caching code such as <code>fetch(req).then(res =&gt; { cache.put(req, res.clone()); return res; })</code> will happily cache a 500 error page, because the promise resolved. Real caching code checks <code>res.ok</code> before storing anything.</p>
+      </dd>
+    </dl>
+  </div>
+</section>

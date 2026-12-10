@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field Notes: a working manual for progressive web apps</title>
+<style>{{STYLE}}</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="cover-top">
+    <img src="../cover-icon.png" alt="" class="cover-icon">
+    <p class="cover-edition">{{EDITION}}</p>
+  </div>
+  <h1 class="cover-title">Field Notes</h1>
+  <p class="cover-sub">A working manual for progressive web apps, built one lesson at a time on a real offline-first notes app.</p>
+
+  <div class="path cover-path" aria-hidden="true">
+    <span class="hop">Device</span><i></i>
+    <span class="hop">Page</span><i></i>
+    <span class="hop">Service worker</span><i></i>
+    <span class="hop">Cache</span><i></i>
+    <span class="hop">IndexedDB</span><i></i>
+    <span class="hop">Server</span>
+  </div>
+  <p class="cover-note">Every chapter opens with this strip. The highlighted stops are the ones that chapter works on.</p>
+</section>
+
+<section class="front">
+  <h2 class="front-h">Contents</h2>
+  <ol class="toc">{{TOC}}</ol>
+
+  <h2 class="front-h">Course map</h2>
+  <p class="front-p">Each finished lesson is a git tag. <code>git checkout lesson-03</code> puts the code exactly where that chapter leaves it.</p>
+  <ol class="map">{{MAP}}</ol>
+
+  <h2 class="front-h">How the chapters are built</h2>
+  <dl class="legend">
+    <dt><span class="swatch sw-idea"></span>Idea</dt><dd>The concept, explained before any code.</dd>
+    <dt><span class="swatch sw-try"></span>Try it</dt><dd>Experiments to run in the browser. Most learning happens here: break things on purpose and watch DevTools.</dd>
+    <dt><span class="swatch sw-trouble"></span>When it goes wrong</dt><dd>Real problems hit while building the app, with the cause and fix.</dd>
+    <dt><span class="swatch sw-check"></span>Check yourself</dt><dd>Questions, with worked answers at the end of the chapter.</dd>
+  </dl>
+</section>
+
+{{CHAPTERS}}
+
+</body>
+</html>

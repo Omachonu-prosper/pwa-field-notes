@@ -1,0 +1,9 @@
+{
+  "name": "field-notes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "slow": "LATENCY=2000 node server.js"
+  }
+}
