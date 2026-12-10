@@ -56,3 +56,7 @@ node manual/build.mjs
 ```
 
 The script drives a local Chrome over the DevTools Protocol, with no npm packages. Set `CHROME=/path/to/chrome` if yours isn't found. Fonts are bundled in `manual/fonts` (SIL Open Font License).
+
+## License
+
+[MIT](LICENSE): the code and the manual. The fonts bundled in `manual/fonts` keep their own license, the SIL Open Font License 1.1.
