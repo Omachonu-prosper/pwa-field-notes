@@ -13,7 +13,7 @@ Each finished lesson is a commit with a tag. Check out a tag to see the code, an
 | 01 | The baseline: an online-only app, and how it fails | `lesson-01` |
 | 02 | The web app manifest: installability, icons, display modes | `lesson-02` |
 | 03 | The service worker lifecycle: register, install, activate, waiting | `lesson-03` |
-| 04 | Precaching the app shell | _planned_ |
+| 04 | Precaching the app shell | `lesson-04` |
 | 05 | Intercepting requests: caching strategies | _planned_ |
 | 06 | Local-first data with IndexedDB | _planned_ |
 | 07 | Writing while offline: outbox and Background Sync | _planned_ |

@@ -1,0 +1,114 @@
+<section class="chapter" id="lesson-04" data-lesson="04">
+  <header class="chapter-head">
+    <p class="chapter-n">04</p>
+    <h1>Precaching the app shell</h1>
+    <p class="lede">Download everything the UI needs at install time, and serve it from the device. For the first time, the app starts with the server down.</p>
+    <div class="path" aria-hidden="true">
+      <span class="hop">Device</span><i></i><span class="hop on">Page</span><i></i><span class="hop on">Service worker</span><i></i><span class="hop on">Cache</span><i></i><span class="hop">IndexedDB</span><i></i><span class="hop">Server</span>
+    </div>
+  </header>
+
+  <h2>What we built</h2>
+  <ul class="files">
+    <li class="changed">public/sw.js <span>Precaches the shell on install, deletes old caches on activate, serves the shell cache first</span></li>
+  </ul>
+
+  <div class="idea">
+    <h3>Shell and data</h3>
+    <figure class="diagram">
+      <div class="flow">
+        <span class="box accent">App shell: HTML, CSS, JS, icons</span>
+        <span class="arrow">changes when you deploy</span>
+      </div>
+      <div class="flow" style="margin-top:2mm">
+        <span class="box">Data: the notes</span>
+        <span class="arrow">changes all the time</span>
+      </div>
+    </figure>
+    <p>The shell is the same for every user and only changes when you deploy, so it can be downloaded ahead of time and served from the device from then on. That's <strong>precaching</strong>. Data needs different treatment, covered in lessons 5 and 6. This lesson leaves <code>/api/</code> requests alone.</p>
+  </div>
+
+  <div class="idea">
+    <h3>Cache Storage</h3>
+    <p><code>caches</code> is a key-value store your code controls. Keys are requests and values are responses: <code>cache.put(request, response)</code>, <code>cache.match(request)</code>. You can keep many named caches: <code>caches.open(name)</code>, <code>caches.keys()</code>, <code>caches.delete(name)</code>.</p>
+    <p>Unlike the HTTP cache from lesson 1, the browser doesn't decide what to keep, and nothing expires. Entries stay until your code deletes them, or until the browser clears the whole site's storage under storage pressure. It's available in pages too, not only in the worker.</p>
+  </div>
+
+  <h2>Who does what</h2>
+  <table>
+    <thead><tr><th>Event</th><th>Job</th><th>Why there</th></tr></thead>
+    <tbody>
+      <tr><td><code>install</code></td><td>Download the shell into <code>shell-v1</code></td><td><code>cache.addAll()</code> is all or nothing: one failed file rejects the promise, the install fails, and the old version stays in charge. A half-filled cache would be a broken app you'd only notice offline.</td></tr>
+      <tr><td><code>activate</code></td><td>Delete older <code>shell-*</code> caches</td><td>Until now the old version was still serving pages from its cache. Once this version activates, nothing uses the old cache.</td></tr>
+      <tr><td><code>fetch</code></td><td>Serve shell files cache first, network as fallback</td><td>Skips non-GET requests, other origins and <code>/api/</code>.</td></tr>
+    </tbody>
+  </table>
+
+<pre><code><span class="c">// install</span>
+const cache = await caches.open(<span class="k">`shell-${VERSION}`</span>);
+await cache.addAll(SHELL_FILES.map((url) =&gt; new Request(url, { cache: <span class="k">'reload'</span> })));
+
+<span class="c">// activate</span>
+const stale = (await caches.keys()).filter((n) =&gt; n.startsWith(<span class="k">'shell-'</span>) &amp;&amp; n !== SHELL_CACHE);
+await Promise.all(stale.map((n) =&gt; caches.delete(n)));
+
+<span class="c">// fetch: page loads may carry a query (start_url is "/?source=pwa")</span>
+const cached = await cache.match(request, { ignoreSearch: request.mode === <span class="k">'navigate'</span> });
+return cached ?? fetch(request);</code></pre>
+
+  <div class="idea">
+    <h3>Three details that matter</h3>
+    <p><strong>The cache name includes the version.</strong> A new deploy fills a new cache while the old version keeps serving from the old one. Versioned caches, the waiting phase and cleanup in <code>activate</code> work as one system.</p>
+    <p><strong><code>{ cache: 'reload' }</code> skips the HTTP cache.</strong> Precaching should fetch from the server, not copy whatever the browser happened to have stored.</p>
+    <p><strong>The file list is hand-written</strong>, and that's fragile. Production tools such as Workbox generate it at build time and include a hash of each file's content, so changing any shell file also changes <code>sw.js</code>, which triggers an update.</p>
+  </div>
+
+  <div class="try">
+    <h3>Try it</h3>
+    <p>Start clean: Application → Storage → <em>Clear site data</em>, close the tab, run <code>npm start</code>.</p>
+    <ol>
+      <li><strong>Look inside the cache.</strong> Load the app and reload once. Application → Cache Storage → <code>shell-v1</code> lists 11 files; click one to see the stored response. In the Network tab, the Size column reads <em>(ServiceWorker)</em>.</li>
+      <li><strong>Kill the server and reload.</strong> The page loads instantly, fully styled. Then "Could not load notes" appears: the shell came from the cache, the data didn't. The installed app now starts with the server down too.</li>
+      <li><strong>Watch a deploy get stuck.</strong> Restart the server and change <code>--accent</code> in <code>style.css</code> to purple. Reload a few times: nothing changes, and the server log shows no <code>GET /style.css</code>. Bump <code>VERSION</code> to <code>'v2'</code> and reload: Cache Storage holds both <code>shell-v1</code> and <code>shell-v2</code>, and the page is still green because v2 is waiting. Close every tab and window of the app, reopen it: purple, and <code>shell-v1</code> is gone.</li>
+      <li><strong>Break an install.</strong> Add <code>'/does-not-exist.js'</code> to <code>SHELL_FILES</code> and bump the version. The install fails, the new worker becomes <em>redundant</em>, and the previous version keeps the app working. Remove the line and bump again.</li>
+    </ol>
+  </div>
+
+  <div class="trouble">
+    <h3>When it goes wrong</h3>
+    <p class="symptom">I changed a file and the app doesn't show it</p>
+    <p>With a cache-first shell, the service worker is the only path to the user. Editing a shell file does nothing until <code>sw.js</code> changes, and then the new version still waits for every tab to close. During development, tick <em>Update on reload</em> in Application → Service Workers, or bump <code>VERSION</code> and close the tabs. Lesson 8 handles this properly for real users.</p>
+    <p class="symptom">The new version never installs</p>
+    <p>One file in <code>SHELL_FILES</code> failed to download, so <code>addAll()</code> rejected. The console shows the failed request; the Network tab shows its status. Usually it's a typo or a file that was renamed.</p>
+  </div>
+
+  <div class="check">
+    <h3>Check yourself</h3>
+    <ol>
+      <li>Why does the cache name include the version? What would go wrong with one cache called <code>shell</code> that each new version overwrites during <code>install</code>?</li>
+      <li>You fix a typo in <code>app.js</code> and deploy, but forget to touch <code>sw.js</code>. What do users see, and for how long?</li>
+      <li>The install uses <code>new Request(url, { cache: 'reload' })</code>. With our current server headers it barely matters: why? Describe a server setup where leaving it out would bake a stale file into <code>shell-v2</code>.</li>
+    </ol>
+  </div>
+
+  <div class="answers">
+    <h3>Answers</h3>
+    <dl>
+      <dt>1. Versioned cache names</dt>
+      <dd>
+        <p>Installing would overwrite files that the old version, still running in open tabs, is serving. Old code would receive new files it may not be prepared for. Two more failures follow from a single shared cache:</p>
+        <ul>
+          <li><strong>Mixed versions in one page.</strong> An old tab could load the old <code>index.html</code>, then the new <code>app.js</code> a moment later: a combination no one ever tested.</li>
+          <li><strong>No safe rollback.</strong> If an install fails partway through overwriting, the cache is left half old, half new. With versioned caches a failed install leaves <code>shell-v1</code> untouched.</li>
+        </ul>
+      </dd>
+      <dt>2. Forgetting to change sw.js</dt>
+      <dd>Users keep getting the old <code>app.js</code> from the cache, indefinitely. Nothing in Cache Storage expires, and the browser's update check compares <code>sw.js</code> byte for byte; it's unchanged, so no new version installs. Build tools prevent this by writing a hash of every precached file into <code>sw.js</code>, so any change to a shell file changes <code>sw.js</code> too.</dd>
+      <dt>3. Why cache: 'reload'</dt>
+      <dd>
+        <p>Our server sends <code>Cache-Control: no-cache</code>, so the HTTP cache must check with the server before using a stored copy. The precache gets the current file either way.</p>
+        <p>The failure case: the server sends <code>/app.js</code> with <code>max-age=86400</code>. A user visits in the morning, so their HTTP cache holds the morning's file, considered fresh for 24 hours. You deploy a fix at noon. The v2 install runs, <code>addAll</code> is answered from the HTTP cache, and <code>shell-v2</code> now holds the buggy file for as long as v2 lives. The next deploy only fixes it if the HTTP copy has expired by then. Hashed filenames (<code>app.3f9a1c.js</code>) avoid the problem too: a changed file gets a new URL, so no cache can hold an old copy of it.</p>
+      </dd>
+    </dl>
+  </div>
+</section>
