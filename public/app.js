@@ -1,16 +1,34 @@
-// Field Notes — client. Lesson 1: a plain, network-dependent web app.
+// Field Notes — client. Lesson 6: local-first reads.
 //
-// Every read and write goes straight to the server. That is the
-// "online-only" model most web apps use, and it is what we'll dismantle
-// lesson by lesson. Read it with this question in mind:
-//   "Which of these lines breaks when there is no network?"
-// (Answer: every fetch(), plus the page itself, which also came from the network.)
+// Until lesson 5 the SERVER was the app's source of truth, and the
+// service worker kept an emergency copy of one response. Now the device
+// holds the data the UI shows:
+//
+//      UI  ◀── reads ──  IndexedDB  ◀── sync ──  server
+//
+//   - The list is ALWAYS rendered from IndexedDB, instantly, whatever the
+//     network is doing.
+//   - sync() fetches the server's notes and writes them into IndexedDB;
+//     the UI then re-renders from IndexedDB.
+//   - Writes still go to the server first and are copied locally once the
+//     server confirms. Saving offline still fails: lesson 7 changes that.
+
+import * as db from './db.js';
 
 const form = document.querySelector('#note-form');
 const textarea = document.querySelector('#note-text');
 const list = document.querySelector('#notes');
 const message = document.querySelector('#message');
 const netStatus = document.querySelector('#net-status');
+
+// Other tabs of the app share the same IndexedDB, but nothing tells them
+// it changed. A BroadcastChannel is a message bus between same-origin
+// tabs (and workers): after changing data, we tell the others to re-render.
+const channel = new BroadcastChannel('field-notes');
+channel.addEventListener('message', (event) => {
+  if (event.data === 'notes-changed') renderLocal();
+});
+const announceChange = () => channel.postMessage('notes-changed');
 
 // ---------- ids ----------
 //
@@ -32,13 +50,7 @@ function uuid() {
 async function fetchNotes() {
   const res = await fetch('/api/notes');
   if (!res.ok) throw new Error(`GET failed: ${res.status}`);
-  // Lesson 5: the service worker adds this header when the network failed
-  // and it answered from its cache instead. The page can't otherwise tell
-  // the difference: a cached Response looks exactly like a fresh one.
-  // The server's Date header says when that copy was originally fetched.
-  const fromCache = res.headers.get('X-From-SW-Cache') === 'true';
-  const savedAt = new Date(res.headers.get('Date'));
-  return { notes: await res.json(), fromCache, savedAt };
+  return res.json();
 }
 
 async function fetchTip() {
@@ -47,9 +59,8 @@ async function fetchTip() {
   return res.json();
 }
 
-async function saveNote(text) {
+async function putNoteOnServer(id, text) {
   // Client-generated id: see the PUT comment in server.js for why.
-  const id = uuid();
   const res = await fetch(`/api/notes/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -59,7 +70,7 @@ async function saveNote(text) {
   return res.json();
 }
 
-async function deleteNote(id) {
+async function deleteNoteOnServer(id) {
   const res = await fetch(`/api/notes/${id}`, { method: 'DELETE' });
   if (!res.ok) throw new Error(`DELETE failed: ${res.status}`);
 }
@@ -85,51 +96,69 @@ function render(notes) {
   if (!notes.length) list.innerHTML = '<li class="empty">No notes yet.</li>';
 }
 
+async function renderLocal() {
+  render(await db.getAllNotes());
+}
+
 // kind: '' (plain), 'error' or 'notice'
 function showMessage(text, kind = '') {
   message.textContent = text;
   message.className = kind;
 }
 
-// ---------- actions ----------
+const formatTime = (ms) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-async function refresh() {
+// ---------- sync ----------
+//
+// For now the server is the authority: every write went through it, so
+// its list is complete and simply replaces ours. Lesson 7 adds writes
+// that exist ONLY locally (made offline), and this becomes a real merge.
+
+async function sync() {
+  showMessage('Syncing…', 'notice');
   try {
-    const { notes, fromCache, savedAt } = await fetchNotes();
-    render(notes);
-    if (fromCache) {
-      const when = savedAt.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-      showMessage(`The server isn't responding. Showing notes saved ${when}.`, 'notice');
-    } else {
-      showMessage('');
-    }
-  } catch (err) {
-    // A failed fetch() rejects with a TypeError ("Failed to fetch") only
-    // for network failures. An HTTP 500 does NOT reject, which is why we
-    // check res.ok above. Remember this distinction: service worker code
-    // relies on it constantly.
-    showMessage(`Could not load notes: ${err.message}`, 'error');
+    // Network first, THEN the database transaction (see the trap in db.js).
+    const notes = await fetchNotes();
+    await db.replaceAllNotes(notes);
+    await db.setMeta('lastSyncedAt', Date.now());
+    await renderLocal();
+    announceChange();
+    showMessage('');
+  } catch {
+    const last = await db.getMeta('lastSyncedAt');
+    showMessage(
+      last
+        ? `Can't reach the server. Showing notes on this device, last synced ${formatTime(last)}.`
+        : "Can't reach the server, and there are no notes on this device yet.",
+      'notice',
+    );
   }
 }
+
+// ---------- actions ----------
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = textarea.value;
   try {
-    await saveNote(text);
+    const saved = await putNoteOnServer(uuid(), text);
+    await db.putNote(saved); // the server's copy, with its timestamps
     textarea.value = '';
-    await refresh();
+    showMessage('');
+    await renderLocal();
+    announceChange();
   } catch (err) {
-    // Online-only behaviour: the user's note is simply lost unless they
-    // copy it somewhere. Lesson 7 fixes this with an outbox.
+    // Still online-only for writes. Lesson 7 saves locally first.
     showMessage(`Could not save: ${err.message}`, 'error');
   }
 });
 
 async function onDelete(id) {
   try {
-    await deleteNote(id);
-    await refresh();
+    await deleteNoteOnServer(id);
+    await db.deleteNote(id);
+    await renderLocal();
+    announceChange();
   } catch (err) {
     showMessage(`Could not delete: ${err.message}`, 'error');
   }
@@ -140,8 +169,7 @@ async function onDelete(id) {
 // navigator.onLine is false only when the device has NO network interface
 // up. true just means "connected to *something*": a router with no
 // internet, a captive portal, or a server that is down all report online.
-// It's useful as a hint for the UI, never as proof that a request will
-// succeed. The only real test is to make the request.
+// It's useful as a hint, never as proof that a request will succeed.
 
 function updateNetStatus() {
   netStatus.textContent = navigator.onLine ? 'online' : 'offline';
@@ -151,7 +179,13 @@ window.addEventListener('online', updateNetStatus);
 window.addEventListener('offline', updateNetStatus);
 updateNetStatus();
 
-refresh();
+// Coming back online is a good moment to sync: as a hint, not a guarantee.
+window.addEventListener('online', sync);
+
+// ---------- start ----------
+// Local first: draw what's on the device immediately, then sync.
+await renderLocal();
+sync();
 
 fetchTip()
   .then(({ tip, servedAt }) => {
