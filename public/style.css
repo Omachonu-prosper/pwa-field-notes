@@ -67,6 +67,15 @@ button.link {
 
 #message { min-height: 1.25rem; font-size: 0.9rem; }
 #message.error { color: var(--danger); }
+#message.notice { color: var(--muted); }
+
+#tip {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 2rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
 
 #notes { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
 #notes li {

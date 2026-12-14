@@ -33,6 +33,17 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
+const TIPS = [
+  'fetch() only rejects when no HTTP response arrives. A 500 still resolves.',
+  'navigator.onLine === true does not mean your server is reachable.',
+  'A page is controlled by the service worker it loaded with.',
+  'Any byte change to sw.js makes a new service worker version.',
+  'cache.addAll() is all or nothing.',
+  'Nothing in Cache Storage expires on its own.',
+  'A new service worker waits until no tab uses the old one.',
+  'Global variables in a service worker do not survive a restart.',
+];
+
 // ---------- storage ----------
 
 async function readNotes() {
@@ -79,6 +90,13 @@ async function handleApi(req, res, url) {
     const notes = await readNotes();
     notes.sort((a, b) => b.updatedAt - a.updatedAt);
     return sendJSON(res, 200, notes);
+  }
+
+  // GET /api/tip -> a random PWA tip. Data where "slightly old" is fine:
+  // the lesson 5 service worker serves it stale-while-revalidate.
+  if (req.method === 'GET' && url.pathname === '/api/tip') {
+    const tip = TIPS[Math.floor(Math.random() * TIPS.length)];
+    return sendJSON(res, 200, { tip, servedAt: Date.now() });
   }
 
   // PUT /api/notes/:id -> create or replace a note.

@@ -1,0 +1,118 @@
+<section class="chapter" id="lesson-05" data-lesson="05">
+  <header class="chapter-head">
+    <p class="chapter-n">05</p>
+    <h1>Caching strategies</h1>
+    <p class="lede">The service worker becomes a router: each kind of request gets its own answer to "where should this response come from?" The app now shows the last-seen notes when the server is down or too slow.</p>
+    <div class="path" aria-hidden="true">
+      <span class="hop">Device</span><i></i><span class="hop on">Page</span><i></i><span class="hop on">Service worker</span><i></i><span class="hop on">Cache</span><i></i><span class="hop">IndexedDB</span><i></i><span class="hop on">Server</span>
+    </div>
+  </header>
+
+  <h2>What we built</h2>
+  <ul class="files">
+    <li class="changed">public/sw.js <span>A router and three strategies. <code>VERSION</code> is now <code>v2</code>, because <code>app.js</code> changed.</span></li>
+    <li class="changed">public/app.js <span>Says when the notes come from the cache, and when they were saved</span></li>
+    <li class="changed">server.js <span><code>GET /api/tip</code>: a random tip, with the time it was served</span></li>
+    <li class="changed">public/index.html, style.css <span>A tip footer and a notice style</span></li>
+  </ul>
+
+  <h2>Five strategies</h2>
+  <table>
+    <thead><tr><th>Strategy</th><th>How it works</th><th>Good for</th><th>In Field Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Cache only</td><td>Cache, never the network</td><td>Content that never changes</td><td>–</td></tr>
+      <tr><td>Network only</td><td>Network, never the cache</td><td>Writes, payments, anything that must be live</td><td>PUT, DELETE</td></tr>
+      <tr><td>Cache first</td><td>Cache; network if missing</td><td>Versioned files</td><td>The shell</td></tr>
+      <tr><td>Network first</td><td>Network; cache if it fails</td><td>Data where freshness matters</td><td><code>/api/notes</code></td></tr>
+      <tr><td>Stale-while-revalidate</td><td>Cache now, and refresh the cache in the background</td><td>Data where slightly old is fine</td><td><code>/api/tip</code></td></tr>
+    </tbody>
+  </table>
+  <p>No single strategy fits everything. The skill is matching each type of request to one. In <code>sw.js</code> that matching is a short router at the top of the fetch handler:</p>
+
+<pre><code>if (request.method !== <span class="k">'GET'</span>) return;                    <span class="c">// network only</span>
+if (url.origin !== self.location.origin) return;
+if (url.pathname === <span class="k">'/api/notes'</span>) return event.respondWith(networkFirst(event));
+if (url.pathname === <span class="k">'/api/tip'</span>) return event.respondWith(staleWhileRevalidate(event));
+if (url.pathname.startsWith(<span class="k">'/api/'</span>)) return;
+event.respondWith(cacheFirst(request));</code></pre>
+
+  <h2>Network first, done properly</h2>
+<pre><code>const network = fetch(request).then(async (response) =&gt; {
+  if (response.ok) await cache.put(request, response.clone());   <span class="c">// never cache a 500</span>
+  return response;
+});
+event.waitUntil(network.catch(() =&gt; {}));  <span class="c">// a late response still finishes</span>
+
+try {
+  const response = await withTimeout(network, 3000);
+  if (response.status &lt; 500) return response;
+} catch {}
+const cached = await cache.match(request);
+if (cached) return markAsCached(cached);
+return network;</code></pre>
+
+  <div class="idea">
+    <h3>Six details that matter</h3>
+    <p><strong>Network first needs a timeout.</strong> A weak connection, with one bar and packets dropping, can keep a request hanging for up to a minute. That's worse than being offline. After 3 seconds the worker shows the cached copy.</p>
+    <p><strong><code>event.waitUntil()</code> in a fetch handler</strong> keeps the worker alive after the response has been sent, so a request that outlived its timeout still updates the cache for next time.</p>
+    <p><strong><code>response.clone()</code>.</strong> A response body is a stream that can be read once. If both the cache and the page need it, make two copies before either starts reading.</p>
+    <p><strong>5xx counts as failure; 4xx doesn't.</strong> A 500 means the server is broken, so the saved copy is better. A 404 is a real answer the page should see.</p>
+    <p><strong>The data cache isn't versioned.</strong> Shipping new CSS shouldn't throw away a user's saved notes, so <code>activate</code> deletes only <code>shell-*</code> caches. Version the data cache too if a deploy changes the API's response format.</p>
+    <p><strong>The page can't tell a cached response from a fresh one.</strong> The worker adds an <code>X-From-SW-Cache</code> header, and the page uses the server's <code>Date</code> header to say when that copy was saved. Responses are immutable, so adding a header means building a new <code>Response</code> around the same body.</p>
+  </div>
+
+  <div class="try">
+    <h3>Try it</h3>
+    <p>Start clean: <em>Clear site data</em>, close the tab, <code>npm start</code>. Load the page, then reload once so the worker controls it.</p>
+    <ol>
+      <li><strong>Watch stale-while-revalidate.</strong> Reload a few times and watch the tip's "fetched at" time: it always shows the <em>previous</em> load's time. Cache Storage → <code>data</code> holds <code>/api/notes</code> and <code>/api/tip</code>.</li>
+      <li><strong>Kill the server and reload.</strong> Your notes still appear, with "The server isn't responding. Showing notes saved …". Saving still fails: writes are lesson 7.</li>
+      <li><strong>A slow server.</strong> Restart with <code>LATENCY=5000 npm start</code> and reload. The cached list appears after about 3 seconds; two seconds later the real response arrives in the background and refreshes the cache.</li>
+      <li><strong>Compare <code>npm run slow</code>.</strong> Its 2-second delay is under the timeout, so you get fresh data, just late. The timeout is a trade-off you choose.</li>
+      <li><strong>Cache a server error.</strong> Make <code>GET /api/notes</code> return <code>sendJSON(res, 500, {error: 'boom'})</code> and restart. The app shows the cached notes, not "boom". Then remove the <code>if (response.ok)</code> check, bump <code>VERSION</code>, and close and reopen the app. Reload twice: this time the 500 replaces your saved notes in the cache. Reset with <code>git checkout -- .</code> afterwards.</li>
+    </ol>
+  </div>
+
+  <div class="trouble">
+    <h3>When it goes wrong</h3>
+    <p class="symptom">The page says "Could not load notes" instead of showing saved ones</p>
+    <p>Nothing has been cached yet. The data cache only fills when the page fetches notes while the worker controls it, so the first visit and an uncontrolled page add nothing. Reload once with the server running, then try again.</p>
+    <p class="symptom">Saved notes disappear after the error experiment</p>
+    <p>A 500 response was cached over the good copy because the <code>response.ok</code> check was removed. That's the bug the check prevents. Restore the code and reload while the server is healthy.</p>
+  </div>
+
+  <div class="check">
+    <h3>Check yourself</h3>
+    <ol>
+      <li><code>networkFirst</code> calls <code>cache.put(request, response.clone())</code> and then returns <code>response</code>. Why <code>clone()</code>? What would happen without it?</li>
+      <li>Why would stale-while-revalidate be a bad choice for <code>/api/notes</code> in this app? Describe exactly what the user would see after saving or deleting a note.</li>
+      <li>Imagine the app had user accounts. User A logs out, and user B logs in on the same laptop. What's the risk with the <code>data</code> cache, and what should happen on logout?</li>
+    </ol>
+  </div>
+
+  <div class="answers">
+    <h3>Answers</h3>
+    <dl>
+      <dt>1. Why clone()</dt>
+      <dd>A response body is a stream and can be read only once. <code>cache.put()</code> reads it to the end, so without a clone, the <code>response</code> we return has an already-used body. The browser can't deliver it, and the page's <code>fetch()</code> rejects as if the network had failed, even though the server answered correctly. Clone before either side starts reading.</dd>
+      <dt>2. Stale-while-revalidate for notes</dt>
+      <dd>
+        <p>The user sees old data even on a perfect connection, and in this app it's worse because <code>refresh()</code> runs right after every save or delete:</p>
+        <ul>
+          <li><strong>After saving,</strong> the list comes from a cache that predates the note, so the note seems to vanish. A user would likely type it again; each save has a new id, so the server collects duplicates.</li>
+          <li><strong>After deleting,</strong> the deleted note comes back until the next load.</li>
+        </ul>
+        <p>Showing users their own action as undone is the most damaging kind of stale data.</p>
+      </dd>
+      <dt>3. Shared devices and logout</dt>
+      <dd>
+        <p>User B inherits user A's cached notes. Cache Storage belongs to the origin, not to a user: the browser knows nothing about your accounts. On logout:</p>
+        <ul>
+          <li>Clear it from the page: <code>caches.delete('data')</code> works in pages too. Clear IndexedDB as well, from lesson 6 onward.</li>
+          <li>Or let the server do it: a <code>Clear-Site-Data: "cache", "storage"</code> header on the logout response makes the browser wipe the site's storage. <code>"storage"</code> also unregisters the service worker.</li>
+          <li>Better still, don't cache sensitive responses at all, or keep one cache per user (<code>data-&lt;userId&gt;</code>).</li>
+        </ul>
+      </dd>
+    </dl>
+  </div>
+</section>

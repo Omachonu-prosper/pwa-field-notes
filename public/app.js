@@ -32,6 +32,18 @@ function uuid() {
 async function fetchNotes() {
   const res = await fetch('/api/notes');
   if (!res.ok) throw new Error(`GET failed: ${res.status}`);
+  // Lesson 5: the service worker adds this header when the network failed
+  // and it answered from its cache instead. The page can't otherwise tell
+  // the difference: a cached Response looks exactly like a fresh one.
+  // The server's Date header says when that copy was originally fetched.
+  const fromCache = res.headers.get('X-From-SW-Cache') === 'true';
+  const savedAt = new Date(res.headers.get('Date'));
+  return { notes: await res.json(), fromCache, savedAt };
+}
+
+async function fetchTip() {
+  const res = await fetch('/api/tip');
+  if (!res.ok) throw new Error(`GET failed: ${res.status}`);
   return res.json();
 }
 
@@ -73,23 +85,30 @@ function render(notes) {
   if (!notes.length) list.innerHTML = '<li class="empty">No notes yet.</li>';
 }
 
-function showMessage(text, isError = false) {
+// kind: '' (plain), 'error' or 'notice'
+function showMessage(text, kind = '') {
   message.textContent = text;
-  message.className = isError ? 'error' : '';
+  message.className = kind;
 }
 
 // ---------- actions ----------
 
 async function refresh() {
   try {
-    render(await fetchNotes());
-    showMessage('');
+    const { notes, fromCache, savedAt } = await fetchNotes();
+    render(notes);
+    if (fromCache) {
+      const when = savedAt.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      showMessage(`The server isn't responding. Showing notes saved ${when}.`, 'notice');
+    } else {
+      showMessage('');
+    }
   } catch (err) {
     // A failed fetch() rejects with a TypeError ("Failed to fetch") only
     // for network failures. An HTTP 500 does NOT reject, which is why we
     // check res.ok above. Remember this distinction: service worker code
     // relies on it constantly.
-    showMessage(`Could not load notes: ${err.message}`, true);
+    showMessage(`Could not load notes: ${err.message}`, 'error');
   }
 }
 
@@ -103,7 +122,7 @@ form.addEventListener('submit', async (e) => {
   } catch (err) {
     // Online-only behaviour: the user's note is simply lost unless they
     // copy it somewhere. Lesson 7 fixes this with an outbox.
-    showMessage(`Could not save: ${err.message}`, true);
+    showMessage(`Could not save: ${err.message}`, 'error');
   }
 });
 
@@ -112,7 +131,7 @@ async function onDelete(id) {
     await deleteNote(id);
     await refresh();
   } catch (err) {
-    showMessage(`Could not delete: ${err.message}`, true);
+    showMessage(`Could not delete: ${err.message}`, 'error');
   }
 }
 
@@ -133,3 +152,10 @@ window.addEventListener('offline', updateNetStatus);
 updateNetStatus();
 
 refresh();
+
+fetchTip()
+  .then(({ tip, servedAt }) => {
+    document.querySelector('#tip').textContent =
+      `Tip: ${tip} (fetched from the server at ${new Date(servedAt).toLocaleTimeString()})`;
+  })
+  .catch(() => {}); // a missing tip isn't worth an error message
